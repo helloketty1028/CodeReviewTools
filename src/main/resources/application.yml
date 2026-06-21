@@ -1,0 +1,15 @@
+server:
+  port: 8080
+
+spring:
+  task:
+    execution:
+      pool:
+        core-size: 4
+        max-size: 10
+
+review:
+  max-concurrent: 3
+  work-dir: /tmp/code-review
+  default-model: claude-sonnet-4-6
+  github-token: ${GH_TOKEN:}

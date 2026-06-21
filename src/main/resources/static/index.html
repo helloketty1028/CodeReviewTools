@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Claude Code Review · Console</title>
+<style>
+  :root{
+    --bg:#f4f3ee; --panel:#ffffff; --ink:#2c2c2c; --sub:#6b6b6b; --line:#e3e1d8;
+    --lav:#6c63c7; --lav-bg:#eceafc; --sage:#2f9e72; --sage-bg:#d6efe4;
+    --salmon:#c8643c; --salmon-bg:#f7dfd6; --sand:#8a8470; --sand-bg:#f5f4ee;
+    --crit:#c0392b; --high:#d97706; --med:#2f7fb8; --low:#7a7a7a;
+    --mono:'SF Mono',ui-monospace,'Cascadia Code',Menlo,Consolas,monospace;
+    --sans:-apple-system,'Segoe UI',Arial,sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:14px;line-height:1.55;padding:26px 30px 60px}
+  .topbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:22px}
+  .brand{display:flex;align-items:center;gap:12px}
+  .logo{width:38px;height:38px;border-radius:9px;background:linear-gradient(135deg,var(--lav),var(--sage));display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:19px}
+  .brand h1{font-size:19px;font-weight:800;letter-spacing:.2px}
+  .brand .tag{font-size:12.5px;color:var(--sub)}
+  .status-pill{font-size:12.5px;background:var(--sage-bg);color:var(--sage);padding:6px 13px;border-radius:20px;font-weight:600;border:1px solid #b6e2cf}
+  .stepper{display:flex;gap:0;margin-bottom:24px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:6px;overflow:hidden}
+  .step{flex:1;display:flex;align-items:center;gap:10px;padding:11px 16px;border-radius:9px;cursor:default;position:relative}
+  .step .n{width:24px;height:24px;border-radius:50%;background:#e8e6dd;color:#8a8470;font-weight:700;font-size:13px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+  .step .t{font-size:13px;font-weight:600;color:var(--sub)}
+  .step.done .n{background:var(--sage);color:#fff} .step.done .t{color:var(--ink)}
+  .step.active{background:var(--lav-bg)} .step.active .n{background:var(--lav);color:#fff} .step.active .t{color:var(--lav)}
+  .step.failed{background:#fbe0e0} .step.failed .n{background:var(--crit);color:#fff} .step.failed .t{color:var(--crit)}
+  .step:not(:last-child)::after{content:"›";position:absolute;right:-2px;color:#cfccc0;font-size:18px}
+  .grid{display:grid;grid-template-columns:380px 1fr;gap:20px;align-items:start}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px 22px;margin-bottom:20px}
+  .card h2{font-size:14px;font-weight:800;margin-bottom:4px;display:flex;align-items:center;gap:8px}
+  .card .desc{font-size:12.5px;color:var(--sub);margin-bottom:16px}
+  .dot{width:9px;height:9px;border-radius:50%;display:inline-block}
+  .dot.lav{background:var(--lav)} .dot.sand{background:var(--sand)} .dot.sage{background:var(--sage)} .dot.salmon{background:var(--salmon)}
+  label{font-size:12px;font-weight:600;color:var(--sub);display:block;margin:13px 0 5px}
+  input,select{width:100%;padding:9px 11px;border:1px solid var(--line);border-radius:8px;font-family:var(--mono);font-size:12.5px;background:#fafaf7;color:var(--ink)}
+  input:focus,select:focus{outline:none;border-color:var(--lav)}
+  .row{display:flex;gap:10px}.row>*{flex:1}
+  .btn{margin-top:18px;width:100%;padding:11px;border:none;border-radius:9px;background:var(--lav);color:#fff;font-weight:700;font-size:14px;cursor:pointer;font-family:var(--sans);transition:.15s}
+  .btn:hover{background:#5a52b5} .btn:disabled{background:#c9c6e6;cursor:default}
+  .meta{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+  .chip{font-family:var(--mono);font-size:11.5px;background:var(--sand-bg);border:1px solid var(--line);padding:3px 9px;border-radius:6px;color:#5a5648}
+  .chip b{color:var(--ink)}
+  .pathbox{background:#1f1d2b;border-radius:9px;padding:13px 15px;font-family:var(--mono);font-size:12px;color:#c8c6d8;margin-top:10px;line-height:1.7;overflow-x:auto}
+  .pathbox .k{color:#8a85c7} .pathbox .v{color:#7fd0a8} .pathbox .c{color:#6b6880}
+  .filelist{margin-top:6px}
+  .file{display:flex;align-items:center;gap:10px;padding:9px 11px;border:1px solid var(--line);border-radius:8px;margin-bottom:7px;font-family:var(--mono);font-size:12.5px;background:#fafaf7}
+  .file .badge{font-size:10.5px;font-weight:700;padding:2px 6px;border-radius:4px}
+  .badge.M{background:#fef0d9;color:#b06a00} .badge.A{background:#dff3e6;color:#1f8a4c} .badge.D{background:#fbe0e0;color:#b33}
+  .file .fn{flex:1;color:var(--ink)} .file .stat{font-size:11px;color:var(--sub)}
+  .file .stat .add{color:var(--sage)} .file .stat .del{color:var(--crit)}
+  .summary{background:var(--sand-bg);border:1px solid var(--line);border-radius:10px;padding:14px 16px;font-size:13px;color:#4a4636;margin-bottom:18px;line-height:1.65}
+  .summary b{color:var(--ink)}
+  .scorebar{display:flex;gap:12px;margin-bottom:18px}
+  .score{flex:1;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px;text-align:center}
+  .score .num{font-size:24px;font-weight:800} .score .lbl{font-size:11.5px;color:var(--sub);margin-top:2px}
+  .score.c .num{color:var(--crit)} .score.h .num{color:var(--high)} .score.m .num{color:var(--med)} .score.l .num{color:var(--low)}
+  .finding{border:1px solid var(--line);border-left-width:4px;border-radius:9px;padding:13px 15px;margin-bottom:11px;background:#fff}
+  .finding.critical{border-left-color:var(--crit)} .finding.high{border-left-color:var(--high)}
+  .finding.medium{border-left-color:var(--med)} .finding.low{border-left-color:var(--low)}
+  .finding .head{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-bottom:7px}
+  .sev{font-size:10.5px;font-weight:800;padding:2px 8px;border-radius:5px;text-transform:uppercase;letter-spacing:.3px}
+  .sev.critical{background:#fbe0e0;color:var(--crit)} .sev.high{background:#fef0d9;color:var(--high)}
+  .sev.medium{background:#e0eef8;color:var(--med)} .sev.low{background:#eee;color:var(--low)}
+  .cat{font-size:11px;font-weight:600;color:var(--sub);background:var(--sand-bg);padding:2px 8px;border-radius:5px}
+  .loc{font-family:var(--mono);font-size:11.5px;color:var(--lav);margin-left:auto}
+  .finding .issue{font-size:13px;color:var(--ink);margin-bottom:6px}
+  .finding .sug{font-size:12.5px;color:var(--sub);background:#fafaf7;border-radius:6px;padding:7px 10px}
+  .finding .sug b{color:var(--sage)}
+  .alert-box{background:#fbe0e0;border:1px solid #e8b4b4;border-radius:10px;padding:14px 16px;font-size:13px;color:var(--crit);margin-bottom:16px}
+  .empty{color:var(--sub);font-size:13px;text-align:center;padding:50px 20px}
+  .spinner{display:inline-block;width:15px;height:15px;border:2.5px solid #d6d3ee;border-top-color:var(--lav);border-radius:50%;animation:spin .7s linear infinite;vertical-align:-2px;margin-right:7px}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .hidden{display:none}
+  .fade{animation:fade .4s ease}@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+  .stage-badge{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:700;padding:3px 9px;border-radius:5px;margin-bottom:8px}
+  .stage-badge.waiting{background:#f0f0ec;color:var(--sub)}
+  .stage-badge.running{background:var(--lav-bg);color:var(--lav)}
+  .stage-badge.done{background:var(--sage-bg);color:var(--sage)}
+  .stage-badge.failed{background:#fbe0e0;color:var(--crit)}
+</style>
+</head>
+<body>
+  <div class="topbar">
+    <div class="brand">
+      <div class="logo">CR</div>
+      <div>
+        <h1>Claude Code Review · Console</h1>
+        <div class="tag">Spring Boot Orchestration · GitHub Three-dot Diff · Headless Claude Code</div>
+      </div>
+    </div>
+    <div class="status-pill" id="connPill">● Service Online</div>
+  </div>
+
+  <div class="stepper" id="stepper">
+    <div class="step active" data-s="1"><span class="n">1</span><span class="t">Submit Request</span></div>
+    <div class="step" data-s="2"><span class="n">2</span><span class="t">Clone / Local Path</span></div>
+    <div class="step" data-s="3"><span class="n">3</span><span class="t">Changed File List</span></div>
+    <div class="step" data-s="4"><span class="n">4</span><span class="t">Claude Reviewing</span></div>
+    <div class="step" data-s="5"><span class="n">5</span><span class="t">Findings</span></div>
+  </div>
+
+  <div class="grid">
+    <div>
+      <div class="card">
+        <h2><span class="dot lav"></span>① Submit Request to Spring API</h2>
+        <div class="desc">POST /api/reviews — returns reviewId immediately; frontend polls GET /api/reviews/{id}</div>
+        <label>Repository URL</label>
+        <input id="repo" value="https://github.com/acme/payments.git">
+        <div class="row">
+          <div><label>Base Branch</label><input id="base" value="main"></div>
+          <div><label>Target Branch</label><input id="target" value="feature/refund"></div>
+        </div>
+        <div class="row">
+          <div><label>Scope</label><select id="scope"><option>diff</option><option>full</option></select></div>
+          <div><label>Model</label>
+            <select id="model">
+              <option value="claude-sonnet-4-6">Sonnet 4.6 (recommended)</option>
+              <option value="claude-opus-4-8">Opus 4.8 (deep analysis)</option>
+              <option value="claude-haiku-4-5">Haiku 4.5 (fast/cheap)</option>
+            </select>
+          </div>
+        </div>
+        <button class="btn" id="runBtn" onclick="runReview()">▶ Run Review</button>
+      </div>
+
+      <div class="card">
+        <h2><span class="dot sand"></span>② GitHub Clone · Local Path</h2>
+        <div class="desc">Shallow-clone target, fetch base, find common ancestor, run three-dot diff</div>
+        <div id="gitStageBadge" class="stage-badge waiting">● Waiting</div>
+        <div id="gitEmpty" class="empty" style="padding:20px">Waiting for review submission…</div>
+        <div id="gitBody" class="hidden">
+          <div class="meta">
+            <span class="chip">reviewId <b id="rid">—</b></span>
+            <span class="chip">merge-base <b id="mbase">—</b></span>
+          </div>
+          <div class="pathbox" id="pathbox"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2><span class="dot sage"></span>③ Changed Files (three-dot diff)</h2>
+        <div class="desc">git diff origin/base...target --name-status</div>
+        <div id="fileStageBadge" class="stage-badge waiting">● Waiting</div>
+        <div id="fileEmpty" class="empty" style="padding:20px">No diff list yet…</div>
+        <div id="fileBody" class="filelist hidden"></div>
+      </div>
+    </div>
+
+    <div class="card" style="min-height:640px">
+      <h2><span class="dot salmon"></span>④⑤ Claude API Return · Findings</h2>
+      <div class="desc">ClaudeRunner spawns headless → model reviews across 4 dimensions → ResultParser maps findings</div>
+      <div id="resultEmpty" class="empty">Submit a review and Claude's structured findings will appear here.</div>
+      <div id="resultLoading" class="empty hidden"><span class="spinner"></span><span id="loadMsg">Spawning headless Claude Code…</span></div>
+      <div id="resultError" class="alert-box hidden"></div>
+      <div id="resultBody" class="hidden">
+        <div class="summary" id="summary"></div>
+        <div class="scorebar">
+          <div class="score c"><div class="num" id="scCrit">0</div><div class="lbl">Critical</div></div>
+          <div class="score h"><div class="num" id="scHigh">0</div><div class="lbl">High</div></div>
+          <div class="score m"><div class="num" id="scMed">0</div><div class="lbl">Medium</div></div>
+          <div class="score l"><div class="num" id="scLow">0</div><div class="lbl">Low</div></div>
+        </div>
+        <div class="meta" style="margin-bottom:16px">
+          <span class="chip">Duration <b id="dur">—</b></span>
+          <span class="chip">Cost <b id="cost">—</b></span>
+          <span class="chip">Session <b id="sess">—</b></span>
+        </div>
+        <div id="findings"></div>
+      </div>
+    </div>
+  </div>
+
+<script>
+  function setStep(n,failed=false){
+    document.querySelectorAll('.step').forEach(s=>{
+      const d=+s.dataset.s;s.classList.remove('active','done','failed');
+      if(d<n)s.classList.add('done'); else if(d===n)s.classList.add(failed?'failed':'active');
+    });
+  }
+  function setBadge(el,state,label){el.className='stage-badge '+state;el.textContent='● '+label;}
+  const LOAD_MSGS=['Spawning headless Claude Code…','Claude running git diff…','Reading surrounding files…','Reviewing across 4 dimensions…','Parsing and sorting by severity…'];
+  let loadMsgIdx=0,loadMsgInterval=null;
+  function startLoadingMsgs(){loadMsgIdx=0;document.getElementById('loadMsg').textContent=LOAD_MSGS[0];loadMsgInterval=setInterval(()=>{loadMsgIdx=(loadMsgIdx+1)%LOAD_MSGS.length;document.getElementById('loadMsg').textContent=LOAD_MSGS[loadMsgIdx];},3000);}
+  function stopLoadingMsgs(){clearInterval(loadMsgInterval);}
+  function esc(s){if(s==null)return'';return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+
+  function renderGit(data){
+    const repo=document.getElementById('repo').value,target=data.targetBranch,base=data.baseBranch;
+    const path=data.localPath||'(pending)',mb=data.mergeBase||'…';
+    document.getElementById('rid').textContent=data.reviewId;
+    document.getElementById('mbase').textContent=mb;
+    document.getElementById('pathbox').innerHTML=
+      `<span class="c"># Shallow-clone target branch</span><br>`+
+      `<span class="k">$</span> git clone --no-checkout --filter=blob:none --branch <span class="v">${esc(target)}</span> ${esc(repo)} <span class="v">${esc(path)}</span><br>`+
+      `<span class="k">$</span> git fetch origin <span class="v">${esc(base)}</span><br>`+
+      `<span class="c"># three-dot merge base</span><br>`+
+      `<span class="k">$</span> git merge-base origin/${esc(base)} ${esc(target)} <span class="c">→ ${esc(mb)}</span>`;
+    document.getElementById('gitEmpty').classList.add('hidden');
+    document.getElementById('gitBody').classList.remove('hidden');
+  }
+
+  function renderFiles(files){
+    const fb=document.getElementById('fileBody');fb.innerHTML='';
+    (files||[]).forEach((f,i)=>{
+      const d=document.createElement('div');d.className='file fade';d.style.animationDelay=(i*40)+'ms';
+      d.innerHTML=`<span class="badge ${esc(f.status)}">${esc(f.status)}</span><span class="fn">${esc(f.name)}</span><span class="stat"><span class="add">+${f.additions}</span> <span class="del">−${f.deletions}</span></span>`;
+      fb.appendChild(d);
+    });
+    document.getElementById('fileEmpty').classList.add('hidden');fb.classList.remove('hidden');
+  }
+
+  function renderFindings(data){
+    const findings=data.findings||[],counts={critical:0,high:0,medium:0,low:0};
+    findings.forEach(f=>{if(counts[f.severity]!==undefined)counts[f.severity]++;});
+    ['Crit','High','Med','Low'].forEach((k,i)=>document.getElementById('sc'+k).textContent=Object.values(counts)[i]);
+    document.getElementById('summary').innerHTML=`<b>Verdict:</b> ${esc(data.summary||'(no summary)')}`;
+    document.getElementById('dur').textContent=data.durationMs?(data.durationMs/1000).toFixed(1)+'s':'—';
+    document.getElementById('cost').textContent=data.costUsd?'$'+data.costUsd.toFixed(4):'—';
+    document.getElementById('sess').textContent=data.sessionId||'—';
+    const list=document.getElementById('findings');list.innerHTML='';
+    findings.forEach((f,i)=>{
+      const el=document.createElement('div');el.className=`finding ${esc(f.severity)} fade`;el.style.animationDelay=(i*50)+'ms';
+      el.innerHTML=`<div class="head"><span class="sev ${esc(f.severity)}">${esc(f.severity)}</span><span class="cat">${esc(f.category)}</span><span class="loc">${esc(f.file)}:${f.line}</span></div><div class="issue">${esc(f.issue)}</div><div class="sug"><b>Suggestion: </b>${esc(f.suggestion)}</div>`;
+      list.appendChild(el);
+    });
+    document.getElementById('resultLoading').classList.add('hidden');
+    document.getElementById('resultBody').classList.remove('hidden');
+    document.getElementById('resultBody').classList.add('fade');
+  }
+
+  let pollTimer=null;
+  async function runReview(){
+    if(pollTimer){clearInterval(pollTimer);pollTimer=null;}
+    const btn=document.getElementById('runBtn');btn.disabled=true;btn.textContent='Review in progress…';
+    ['resultEmpty','resultBody','resultError','gitBody','fileBody'].forEach(id=>document.getElementById(id).classList.add('hidden'));
+    ['gitEmpty','fileEmpty'].forEach(id=>document.getElementById(id).classList.remove('hidden'));
+    setBadge(document.getElementById('gitStageBadge'),'waiting','Waiting');
+    setBadge(document.getElementById('fileStageBadge'),'waiting','Waiting');
+    setStep(1);
+    const payload={repoUrl:document.getElementById('repo').value.trim(),baseBranch:document.getElementById('base').value.trim(),targetBranch:document.getElementById('target').value.trim(),scope:document.getElementById('scope').value,model:document.getElementById('model').value};
+    let reviewId;
+    try{
+      const res=await fetch('/api/reviews',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+      if(!res.ok)throw new Error('HTTP '+res.status+': '+await res.text());
+      reviewId=(await res.json()).reviewId;
+    }catch(e){showError('Submit failed: '+e.message);resetBtn();return;}
+    document.getElementById('rid').textContent=reviewId;
+    setStep(2);setBadge(document.getElementById('gitStageBadge'),'running','Cloning…');
+    pollTimer=setInterval(async()=>{
+      let data;
+      try{const res=await fetch('/api/reviews/'+reviewId);if(!res.ok)return;data=await res.json();}catch(e){return;}
+      if(data.localPath&&document.getElementById('gitBody').classList.contains('hidden')){renderGit(data);setBadge(document.getElementById('gitStageBadge'),'done','Done');}
+      if(data.changedFiles&&data.changedFiles.length>0&&document.getElementById('fileBody').classList.contains('hidden')){renderFiles(data.changedFiles);setBadge(document.getElementById('fileStageBadge'),'done','Done');}
+      const s=data.status;
+      if(s==='cloning'){setStep(2);setBadge(document.getElementById('gitStageBadge'),'running','Cloning…');}
+      else if(s==='diffing'){setStep(3);setBadge(document.getElementById('fileStageBadge'),'running','Diffing…');}
+      else if(s==='reviewing'){setStep(4);setBadge(document.getElementById('fileStageBadge'),'done','Done');if(document.getElementById('resultLoading').classList.contains('hidden')){document.getElementById('resultEmpty').classList.add('hidden');document.getElementById('resultLoading').classList.remove('hidden');startLoadingMsgs();}}
+      else if(s==='done'){clearInterval(pollTimer);pollTimer=null;stopLoadingMsgs();setStep(5);renderFindings(data);resetBtn();}
+      else if(s==='failed'){clearInterval(pollTimer);pollTimer=null;stopLoadingMsgs();setStep(5,true);document.getElementById('resultLoading').classList.add('hidden');showError('Review failed: '+(data.errorMessage||'Unknown error'));resetBtn();}
+    },2000);
+  }
+  function showError(msg){const el=document.getElementById('resultError');el.textContent=msg;el.classList.remove('hidden');}
+  function resetBtn(){const btn=document.getElementById('runBtn');btn.disabled=false;btn.textContent='▶ Re-run Review';}
+</script>
+</body>
+</html>
